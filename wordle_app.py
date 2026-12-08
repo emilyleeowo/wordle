@@ -122,7 +122,7 @@ def render_keyboard():
 
 # ── 主程式 ──────────────────────────────────────────────
 st.set_page_config(page_title="Wordle", page_icon="🟩", layout="centered")
-st.title("🟩 Wordle")
+st.title("偽。Wordle")
 
 if "answer" not in st.session_state:
     new_game()
