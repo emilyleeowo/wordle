@@ -142,9 +142,9 @@ if st.session_state.status == "playing":
     if st.session_state.msg:
         st.error(st.session_state.msg)
 elif st.session_state.status == "won":
-    st.success(f"🎉 答對了！用了 {len(st.session_state.guesses)} 次")
+    st.success(f"太電了！恭喜你猜對了~!你用了 {len(st.session_state.guesses)} 次")
 else:
-    st.error(f"沒猜中，答案是 **{st.session_state.answer.upper()}**")
+    st.error(f"菜就多練，答案是 **{st.session_state.answer.upper()}**")
 
 st.divider()
 render_keyboard()
