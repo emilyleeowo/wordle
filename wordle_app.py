@@ -149,6 +149,6 @@ else:
 st.divider()
 render_keyboard()
 
-if st.button("🔄 重新開始", use_container_width=True):
+if st.button("重新開始", use_container_width=True):
     new_game()
     st.rerun()
