@@ -210,9 +210,9 @@ if st.session_state.game_over:
     answer = st.session_state.answer
     meaning = st.session_state.answers[answer]       # 查這個單字的中文意思
     if st.session_state.won:
-        st.success(f"🎉 恭喜答對！答案是 {answer.upper()}（{meaning}），你用了 {len(st.session_state.guesses)} 次")
+        st.success(f"答對了，你太電了!！答案是 {answer.upper()}（{meaning}），你用了 {len(st.session_state.guesses)} 次")
     else:
-        st.error(f"😢 次數用完了，答案是 {answer.upper()}（{meaning}）")
+        st.error(f"好可惜，次數用完了，再接再厲!答案是 {answer.upper()}（{meaning}）")
 
 # 重新開始的按鈕（按下去會執行 start_new_game）
 st.button("🔄 重新開始", on_click=start_new_game)
