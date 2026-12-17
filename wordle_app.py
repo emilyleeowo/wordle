@@ -131,7 +131,7 @@ def show_board():
 # ---------- 網頁主畫面 ----------
 
 st.set_page_config(page_title="偽。wordle", page_icon="🟩")
-st.title("🟩 偽。wordle")
+st.title("偽。wordle")
 
 # 第一次進入網頁時：下載單字表，然後開始第一局
 if "answers" not in st.session_state:
