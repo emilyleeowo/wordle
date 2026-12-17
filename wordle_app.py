@@ -30,6 +30,37 @@ BACKUP_WORDS = {
     "water": "n.水",
 }
 
+# ---------- 畫面樣式設定 ----------
+
+# 方塊和鍵盤的外觀（CSS）。想換大小或顏色，可以改這裡
+CSS = """<style>
+.wd-row {display:flex; justify-content:center; gap:5px; margin-bottom:5px;}
+.wd-tile {width:56px; height:56px; box-sizing:border-box; border:2px solid #d3d6da;
+          display:flex; align-items:center; justify-content:center;
+          font-size:28px; font-weight:bold;}
+.wd-kb {max-width:420px; margin:0 auto;}
+.wd-krow {display:flex; justify-content:center; margin-bottom:6px;}
+.wd-key {width:9%; margin:0 0.5%; height:46px; border-radius:4px;
+         display:flex; align-items:center; justify-content:center;
+         font-weight:bold; font-size:15px;}
+</style>"""
+
+# 棋盤方塊的顏色（green=綠、yellow=黃、gray=灰、empty=還沒猜的空格）
+TILE_COLORS = {
+    "green":  "background:#6aaa64; border-color:#6aaa64; color:white;",
+    "yellow": "background:#c9b458; border-color:#c9b458; color:white;",
+    "gray":   "background:#787c7e; border-color:#787c7e; color:white;",
+    "empty":  "",
+}
+
+# 下方鍵盤的顏色（unused=這個字母還沒用過）
+KEY_COLORS = {
+    "green":  "background:#6aaa64; color:white;",
+    "yellow": "background:#c9b458; color:white;",
+    "gray":   "background:#787c7e; color:white;",
+    "unused": "background:#d3d6da; color:#222;",
+}
+
 
 # ---------- 函式區 ----------
 
@@ -85,14 +116,14 @@ def load_all_words():
 def start_new_game():
     """開始新的一局：抽一個新答案，並把紀錄清空"""
     st.session_state.answer = random.choice(list(st.session_state.answers.keys()))
-    st.session_state.guesses = []      # 已經猜過的單字
-    st.session_state.colors = []       # 每個單字對應的顏色
-    st.session_state.game_over = False # 遊戲是否結束
-    st.session_state.won = False       # 玩家是否猜對
+    st.session_state.guesses = []       # 已經猜過的單字
+    st.session_state.colors = []        # 每個單字對應的顏色
+    st.session_state.game_over = False  # 遊戲是否結束
+    st.session_state.won = False        # 玩家是否猜對
 
 
 def check_guess(guess, answer):
-    """比對猜的單字和答案，回傳 5 個顏色（green / orange / gray）"""
+    """比對猜的單字和答案，回傳 5 個顏色（green / yellow / gray）"""
     result = ["gray", "gray", "gray", "gray", "gray"]   # 先全部當作灰色
     left = list(answer)                                 # 還沒被配對掉的答案字母
 
@@ -102,36 +133,79 @@ def check_guess(guess, answer):
             result[i] = "green"
             left[i] = ""                                # 這個答案字母已經用掉了
 
-    # 第二輪：找橘色（答案裡有這個字母，但位置不對）
+    # 第二輪：找黃色（答案裡有這個字母，但位置不對）
     for i in range(5):
         if result[i] == "gray" and guess[i] in left:
-            result[i] = "orange"
+            result[i] = "yellow"
             left[left.index(guess[i])] = ""             # 用掉一個，避免重複字母算太多
 
     return result
 
 
+def get_letter_status():
+    """整理每個字母目前的狀態，回傳 {字母: 顏色}，給下方鍵盤上色用"""
+    status = {}
+    for row in range(len(st.session_state.guesses)):
+        word = st.session_state.guesses[row]
+        colors = st.session_state.colors[row]
+        for i in range(5):
+            letter = word[i]
+            color = colors[i]
+            if letter not in status:
+                status[letter] = color               # 第一次看到這個字母
+            elif color == "green":
+                status[letter] = "green"             # 綠色最大，一定要蓋過去
+            elif color == "yellow" and status[letter] == "gray":
+                status[letter] = "yellow"            # 黃色比灰色大
+    return status
+
+
+def make_tile(letter, color):
+    """做出棋盤上的一個方塊（HTML）"""
+    return "<div class='wd-tile' style='" + TILE_COLORS[color] + "'>" + letter + "</div>"
+
+
+def make_key(letter, color):
+    """做出鍵盤上的一個按鍵（HTML）"""
+    return "<div class='wd-key' style='" + KEY_COLORS[color] + "'>" + letter + "</div>"
+
+
 def show_board():
-    """把目前的猜測結果畫在網頁上（固定 6 列）"""
+    """把目前的猜測結果畫在網頁上（固定 6 列、每列 5 格）"""
+    html = ""
     for row in range(MAX_TRIES):
-        if row < len(st.session_state.guesses):
-            # 這一列已經猜過了：每個字母畫成有顏色的方塊
-            word = st.session_state.guesses[row]
-            colors = st.session_state.colors[row]
-            line = ""
-            for i in range(5):
-                letter = word[i].upper()
-                line = line + ":" + colors[i] + "-background[ **" + letter + "** ]  "
-            st.markdown(line)
-        else:
-            # 這一列還沒猜：畫 5 個空格
-            st.markdown("⬜ ⬜ ⬜ ⬜ ⬜")
+        tiles = ""
+        for i in range(5):
+            if row < len(st.session_state.guesses):
+                # 這一列已經猜過了：放上字母和顏色
+                letter = st.session_state.guesses[row][i].upper()
+                color = st.session_state.colors[row][i]
+                tiles = tiles + make_tile(letter, color)
+            else:
+                # 這一列還沒猜：放空格
+                tiles = tiles + make_tile("", "empty")
+        html = html + "<div class='wd-row'>" + tiles + "</div>"
+    st.markdown(html, unsafe_allow_html=True)
+
+
+def show_keyboard():
+    """畫出 26 個字母的鍵盤，用過的字母會變色（方便看出哪些字母用過了）"""
+    status = get_letter_status()
+    html = ""
+    for letters in ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]:
+        keys = ""
+        for letter in letters:
+            color = status.get(letter.lower(), "unused")   # 沒用過的字母就是 unused
+            keys = keys + make_key(letter, color)
+        html = html + "<div class='wd-krow'>" + keys + "</div>"
+    st.markdown("<div class='wd-kb'>" + html + "</div>", unsafe_allow_html=True)
 
 
 # ---------- 網頁主畫面 ----------
 
 st.set_page_config(page_title="偽。wordle", page_icon="🟩")
 st.title("偽。wordle")
+st.markdown(CSS, unsafe_allow_html=True)
 
 # 第一次進入網頁時：下載單字表，然後開始第一局
 if "answers" not in st.session_state:
@@ -149,21 +223,21 @@ with st.expander("📖 遊戲說明", expanded=True):
 
 **玩法**
 1. 電腦會從「台灣高中 7000 單字」裡，隨機選一個 5 個字母的單字當答案。
-2. 在下面輸入一個 5 個字母的英文單字，按「送出」。
+2. 在輸入框輸入一個 5 個字母的英文單字，按「送出」。
 3. 每個字母會變色，告訴你猜得怎麼樣：
 
 | 顏色 | 意思 |
 |---|---|
-| :green-background[ **綠色** ] | 字母對了，位置也對 |
-| :orange-background[ **橘色** ] | 答案裡有這個字母，但位置不對 |
-| :gray-background[ **灰色** ] | 答案裡沒有這個字母 |
+| 🟩 **綠色** | 字母對了，位置也對 |
+| 🟨 **黃色** | 答案裡有這個字母，但位置不對 |
+| ⬛ **深灰色** | 答案裡沒有這個字母 |
 
-4. 根據顏色線索，再猜下一個單字。
+4. 畫面最下方的鍵盤會記錄你用過的字母，顏色和上面一樣；淺灰色代表還沒用過。深灰色的字母可以不用再試了。
 5. 6 次內猜中就獲勝！結束後會顯示答案和中文意思。
 
 **小提醒**
-- 輸入的必須是真的英文單字，不是單字或字數不對**不會**扣次數。
-- 答案如果只有一個 E，你猜的單字有兩個 E，只會有一個 E 被標成綠色或橘色。
+- 如果輸入的不是 5 個字母，或不是有效的英文單字，**不會**扣次數。
+- 答案如果只有一個 E，而你猜的單字有兩個 E，只有其中一個 E 會被標成綠色或黃色。
 """)
 
 # 下載失敗的話，提醒玩家
@@ -172,8 +246,19 @@ if not st.session_state.download_ok:
 else:
     st.caption("題庫：台灣高中 7000 單字中的 " + str(len(st.session_state.answers)) + " 個 5 字母單字")
 
-# 輸入區：遊戲還沒結束才顯示
-if not st.session_state.game_over:
+# 顯示目前已猜幾次，以及棋盤
+st.caption("已猜 " + str(len(st.session_state.guesses)) + " / " + str(MAX_TRIES) + " 次")
+show_board()
+
+# 遊戲結束：顯示結果；還沒結束：顯示輸入區
+if st.session_state.game_over:
+    answer = st.session_state.answer
+    meaning = st.session_state.answers[answer]       # 查這個單字的中文意思
+    if st.session_state.won:
+        st.success(f"答對了，你太電了！答案是 {answer.upper()}（{meaning}），你用了 {len(st.session_state.guesses)} 次！")
+    else:
+        st.error(f"好可惜，次數用完了，再接再厲！答案是 {answer.upper()}（{meaning}）")
+else:
     with st.form("guess_form", clear_on_submit=True):
         guess = st.text_input("輸入一個 5 個字母的英文單字", max_chars=5)
         submitted = st.form_submit_button("送出")
@@ -198,21 +283,10 @@ if not st.session_state.game_over:
             elif len(st.session_state.guesses) == MAX_TRIES:   # 次數用完了
                 st.session_state.game_over = True
 
-            if st.session_state.game_over:
-                st.rerun()                           # 重新整理畫面，輸入框就會消失
+            st.rerun()                               # 重新整理畫面，棋盤和鍵盤才會更新
 
-# 顯示目前已猜 幾次 / 總次數，以及棋盤
-st.caption("已猜 " + str(len(st.session_state.guesses)) + " / " + str(MAX_TRIES) + " 次")
-show_board()
-
-# 遊戲結束：顯示結果
-if st.session_state.game_over:
-    answer = st.session_state.answer
-    meaning = st.session_state.answers[answer]       # 查這個單字的中文意思
-    if st.session_state.won:
-        st.success(f"答對了，你太電了!！答案是 {answer.upper()}（{meaning}），你用了 {len(st.session_state.guesses)} 次")
-    else:
-        st.error(f"好可惜，次數用完了，再接再厲!答案是 {answer.upper()}（{meaning}）")
+# 鍵盤（顯示哪些字母用過了）
+show_keyboard()
 
 # 重新開始的按鈕（按下去會執行 start_new_game）
 st.button("🔄 重新開始", on_click=start_new_game)
